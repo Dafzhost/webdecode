@@ -1,0 +1,202 @@
+<!doctype html>
+
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Blue Scare — File Encryptor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#071028; /* deep night blue */
+      --glow1:#0ea5ff;
+      --glow2:#3b82f6;
+      --card:#071733;
+      --accent:#60a5fa;
+      --muted:#9fb6d9;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:'Inter',system-ui,Arial,sans-serif;background: radial-gradient(ellipse at 10% 10%, rgba(14,165,255,0.05), transparent 10%), linear-gradient(180deg,#02102a 0%, #03102d 60%), var(--bg);color:#e6f0ff}
+    .container{max-width:950px;margin:40px auto;padding:28px;border-radius:16px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:0 10px 40px rgba(2,6,23,0.6);border:1px solid rgba(100,150,255,0.06)}
+    header{display:flex;gap:16px;align-items:center}
+    .logo{width:74px;height:74px;border-radius:12px;background:linear-gradient(135deg,var(--glow2),var(--glow1));display:flex;align-items:center;justify-content:center;box-shadow:0 8px 30px rgba(59,130,246,0.18), inset 0 -6px 24px rgba(0,0,0,0.35)}
+    .logo h1{font-family:'Creepster',cursive;margin:0;color:#03102a;font-size:26px;letter-spacing:0.5px}
+    h2{margin:0;font-size:20px;color:var(--accent)}
+    p.lead{margin:6px 0 0;color:var(--muted)}.grid{display:grid;grid-template-columns:1fr 360px;gap:20px;margin-top:20px}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));padding:18px;border-radius:12px;border:1px solid rgba(100,150,255,0.04)}
+
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+input[type=text], input[type=password], .file-input{width:100%;padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+.file-input{height:44px;display:flex;align-items:center;gap:8px}
+.btn{display:inline-block;padding:10px 14px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--glow1),var(--glow2));color:#03102a;font-weight:600;cursor:pointer;box-shadow:0 8px 24px rgba(59,130,246,0.18)}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+
+.meta{font-size:13px;color:var(--muted);margin-top:12px}
+.output{margin-top:12px;word-break:break-all}
+
+.preview{padding:12px;border-radius:10px;border:1px dashed rgba(255,255,255,0.03);min-height:140px}
+footer{margin-top:16px;text-align:center;color:rgba(200,220,255,0.5);font-size:13px}
+
+/* spooky blink */
+.spooky::after{content:"";display:inline-block;margin-left:8px;width:8px;height:8px;background:var(--glow1);border-radius:50%;box-shadow:0 0 18px rgba(14,165,255,0.9);animation:blink 1.8s infinite}
+@keyframes blink{0%,60%{opacity:1}70%{opacity:0}100%{opacity:1}}
+
+@media (max-width:880px){.grid{grid-template-columns:1fr}}
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo" aria-hidden><h1>BS</h1></div>
+      <div>
+        <h2>Blue Scare — File Encryptor <span class="spooky" aria-hidden></span></h2>
+        <p class="lead">Enkripsi & dekripsi file langsung di browser — kata sandi hanya di perangkat Anda.</p>
+      </div>
+    </header><div class="grid">
+  <section class="card">
+    <label for="file">Pilih file</label>
+    <div class="file-input">
+      <input id="file" type="file" />
+    </div>
+
+    <label for="password">Kata sandi (minimal 8 karakter)</label>
+    <input id="password" type="password" placeholder="Masukkan kata sandi untuk enkripsi/dekripsi" />
+
+    <div style="margin-top:12px" class="controls">
+      <button id="encrypt" class="btn">🔒 Enkripsi</button>
+      <button id="decrypt" class="btn">🔓 Dekripsi</button>
+      <button id="clear" class="btn ghost">Bersihkan</button>
+    </div>
+
+    <div class="meta">Status: <span id="status">siap</span></div>
+    <div class="output" id="output"></div>
+  </section>
+
+  <aside class="card">
+    <h3 style="margin-top:0;color:var(--muted)">Preview / Info</h3>
+    <div class="preview" id="preview">Tidak ada file dipilih.</div>
+
+    <div style="margin-top:12px">
+      <small class="meta">Format hasil enkripsi: <code>.enc</code> (file berisi header JSON + ciphertext)
+      </small>
+    </div>
+
+    <div style="margin-top:12px">
+      <label>Unduhan</label>
+      <div id="downloadArea"></div>
+    </div>
+  </aside>
+</div>
+
+<footer>100% client-side • Tidak ada data yang dikirim ke server</footer>
+
+  </div><script>
+// Blue Scare — simple client-side file encryptor using Web Crypto API
+// Header format (JSON, UTF-8) + '\n\n' + ciphertext (ArrayBuffer)
+
+const fileInput = document.getElementById('file');
+const passwordInput = document.getElementById('password');
+const encryptBtn = document.getElementById('encrypt');
+const decryptBtn = document.getElementById('decrypt');
+const clearBtn = document.getElementById('clear');
+const preview = document.getElementById('preview');
+const statusEl = document.getElementById('status');
+const output = document.getElementById('output');
+const downloadArea = document.getElementById('downloadArea');
+
+function setStatus(s){statusEl.textContent = s}
+
+function bufToBase64(buf){return btoa(String.fromCharCode(...new Uint8Array(buf)))}
+function base64ToBuf(b64){const bin = atob(b64); const arr = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i); return arr.buffer }
+
+async function deriveKey(password, salt, iterations=150000){
+  const enc = new TextEncoder();
+  const passKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'}, passKey, {name:'AES-GCM',length:256}, false, ['encrypt','decrypt']);
+}
+
+function randomBytes(len){const b=new Uint8Array(len);crypto.getRandomValues(b);return b}
+
+function clearAll(){fileInput.value='';passwordInput.value='';preview.textContent='Tidak ada file dipilih.';downloadArea.innerHTML='';output.innerHTML='';setStatus('siap');}
+
+fileInput.addEventListener('change',()=>{
+  const f = fileInput.files[0];
+  if(!f) return;
+  preview.textContent = `Nama: ${f.name}\nTipe: ${f.type || '—'}\nUkuran: ${f.size} bytes`;
+  output.innerHTML='';downloadArea.innerHTML='';setStatus('file siap');
+});
+
+clearBtn.addEventListener('click',clearAll);
+
+encryptBtn.addEventListener('click', async ()=>{
+  const f = fileInput.files[0];
+  const pwd = passwordInput.value||'';
+  if(!f){alert('Pilih file terlebih dahulu.');return}
+  if(pwd.length<8){alert('Kata sandi minimal 8 karakter.');return}
+  setStatus('membaca file...');
+  const arr = await f.arrayBuffer();
+  setStatus('membuat kunci...');
+  const salt = randomBytes(16);
+  const iv = randomBytes(12);
+  const key = await deriveKey(pwd, salt.buffer);
+  setStatus('terenkripsi...');
+  try{
+    const ct = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, arr);
+    // build package: header JSON + \n\n + ciphertext
+    const header = {filename:f.name, originalSize:f.size, mime:f.type, salt:bufToBase64(salt.buffer), iv:bufToBase64(iv.buffer), algo:'AES-GCM', kdf:'PBKDF2', iterations:150000, created:new Date().toISOString()}
+    const headerStr = JSON.stringify(header);
+    const headerBuf = new TextEncoder().encode(headerStr + '\n\n');
+    const combined = new Uint8Array(headerBuf.byteLength + ct.byteLength);
+    combined.set(new Uint8Array(headerBuf),0);
+    combined.set(new Uint8Array(ct), headerBuf.byteLength);
+
+    const blob = new Blob([combined], {type:'application/octet-stream'});
+    const url = URL.createObjectURL(blob);
+    downloadArea.innerHTML = `<a class="btn" href="${url}" download="${f.name}.enc">💾 Download ${f.name}.enc</a>`;
+    setStatus('sukses: file terenkripsi');
+    output.innerHTML = `Header: ${headerStr}`;
+  }catch(e){console.error(e);alert('Terjadi kesalahan enkripsi: '+e.message);setStatus('error');}
+});
+
+// decrypt: expect header JSON + '\n\n' + ciphertext
+decryptBtn.addEventListener('click', async ()=>{
+  const f = fileInput.files[0];
+  const pwd = passwordInput.value||'';
+  if(!f){alert('Pilih file .enc yang dibuat oleh aplikasi ini.');return}
+  if(pwd.length<8){alert('Masukkan kata sandi (minimal 8 karakter).');return}
+  setStatus('membaca file...');
+  const arr = await f.arrayBuffer();
+  // find double newline separator
+  const u8 = new Uint8Array(arr);
+  // find sequence 0x0A 0x0A (\n\n) but header is UTF-8 text; safer: parse until first occurrence of two consecutive newlines
+  let sepIndex = -1;
+  for(let i=0;i<u8.length-1;i++){
+    if(u8[i]===10 && u8[i+1]===10){sepIndex=i;break}
+  }
+  if(sepIndex===-1){alert('Format file tidak dikenali (header tidak ditemukan).');setStatus('error');return}
+  const headerBuf = u8.slice(0, sepIndex);
+  const ctBuf = u8.slice(sepIndex+2);
+  const headerStr = new TextDecoder().decode(headerBuf);
+  let header;
+  try{ header = JSON.parse(headerStr) }catch(e){alert('Header tidak valid.');setStatus('error');return}
+
+  setStatus('mengambil parameter...');
+  try{
+    const salt = base64ToBuf(header.salt);
+    const iv = base64ToBuf(header.iv);
+    const key = await deriveKey(pwd, salt, header.iterations || 150000);
+    setStatus('mendekripsi...');
+    const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(iv)}, key, ctBuf.buffer);
+    const blob = new Blob([plain], {type: header.mime || 'application/octet-stream'});
+    const url = URL.createObjectURL(blob);
+    downloadArea.innerHTML = `<a class="btn" href="${url}" download="${header.filename || 'decrypted.bin'}">💾 Download didekripsi: ${header.filename || 'file'}</a>`;
+    preview.textContent = `Berhasil didekripsi\nNama: ${header.filename}\nTipe: ${header.mime}\nUkuran asli: ${header.originalSize} bytes`;
+    setStatus('sukses: file didekripsi');
+    output.innerHTML = `Header: ${JSON.stringify(header)}`;
+  }catch(e){console.error(e);alert('Gagal dekripsi — kata sandi salah atau file rusak.');setStatus('error');}
+});
+
+</script></body>
+</html>
